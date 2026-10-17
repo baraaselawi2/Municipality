@@ -1,0 +1,32 @@
+<Solution>
+    <Configurations>
+        <Platform Name="Any CPU" />
+    </Configurations>
+    <Folder Name="/src/Admin/">
+        <Project Path="src/Admin/Municipality.Admin.Application.Contracts/Municipality.Admin.Application.Contracts.csproj" />
+        <Project Path="src/Admin/Municipality.Admin.Application/Municipality.Admin.Application.csproj" />
+        <Project Path="src/Admin/Municipality.Admin.HttpApi/Municipality.Admin.HttpApi.csproj" />
+    </Folder>
+    <Folder Name="/src/Citizen/">
+        <Project Path="src/Citizen/Municipality.Citizen.Application.Contracts/Municipality.Citizen.Application.Contracts.csproj" />
+        <Project Path="src/Citizen/Municipality.Citizen.Application/Municipality.Citizen.Application.csproj" />
+        <Project Path="src/Citizen/Municipality.Citizen.HttpApi/Municipality.Citizen.HttpApi.csproj" />
+    </Folder>
+    <Folder Name="/src/Common/">
+        <Project Path="src/Common/Municipality.DbMigrator/Municipality.DbMigrator.csproj" />
+        <Project Path="src/Common/Municipality.Domain.Shared/Municipality.Domain.Shared.csproj" />
+        <Project Path="src/Common/Municipality.Domain/Municipality.Domain.csproj" />
+        <Project Path="src/Common/Municipality.EntityFrameworkCore/Municipality.EntityFrameworkCore.csproj" />
+    </Folder>
+    <Folder Name="/src/Host/">
+        <Project Path="src/Municipality.HttpApi.Client/Municipality.HttpApi.Client.csproj" />
+        <Project Path="src/Municipality.HttpApi.Host/Municipality.HttpApi.Host.csproj" />
+    </Folder>
+    <Folder Name="/test/">
+        <Project Path="test/Municipality.Application.Tests/Municipality.Application.Tests.csproj" />
+        <Project Path="test/Municipality.Domain.Tests/Municipality.Domain.Tests.csproj" />
+        <Project Path="test/Municipality.EntityFrameworkCore.Tests/Municipality.EntityFrameworkCore.Tests.csproj" />
+        <Project Path="test/Municipality.HttpApi.Client.ConsoleTestApp/Municipality.HttpApi.Client.ConsoleTestApp.csproj" />
+        <Project Path="test/Municipality.TestBase/Municipality.TestBase.csproj" />
+    </Folder>
+</Solution>

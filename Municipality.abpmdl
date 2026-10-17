@@ -1,0 +1,125 @@
+{
+  "template": "app",
+  "imports": {
+    "Volo.Abp.LeptonXLiteTheme": {
+      "version": "5.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    },
+    "Volo.Abp.Account": {
+      "version": "10.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    },
+    "Volo.Abp.OpenIddict": {
+      "version": "10.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    },
+    "Volo.Abp.Identity": {
+      "version": "10.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    },
+    "Volo.Abp.SettingManagement": {
+      "version": "10.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    },
+    "Volo.Abp.PermissionManagement": {
+      "version": "10.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    },
+    "Volo.Abp.FeatureManagement": {
+      "version": "10.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    },
+    "Volo.Abp.BlobStoring.Database": {
+      "version": "10.7.0",
+      "isInstalled": true,
+      "creationTime": "10/17/2026 13:46:00 +00:00"
+    }
+  },
+  "folders": {
+    "items": {
+      "src": {},
+      "test": {},
+      "src/Common": {},
+      "src/Citizen": {},
+      "src/Admin": {},
+      "src/Host": {}
+    }
+  },
+  "packages": {
+    "Municipality.Citizen.Application": {
+      "path": "src/Citizen/Municipality.Citizen.Application/Municipality.Citizen.Application.abppkg",
+      "folder": "src/Citizen"
+    },
+    "Municipality.Application.Tests": {
+      "path": "test/Municipality.Application.Tests/Municipality.Application.Tests.abppkg",
+      "folder": "test"
+    },
+    "Municipality.Domain.Shared": {
+      "path": "src/Common/Municipality.Domain.Shared/Municipality.Domain.Shared.abppkg",
+      "folder": "src/Common"
+    },
+    "Municipality.Citizen.Application.Contracts": {
+      "path": "src/Citizen/Municipality.Citizen.Application.Contracts/Municipality.Citizen.Application.Contracts.abppkg",
+      "folder": "src/Citizen"
+    },
+    "Municipality.Citizen.HttpApi": {
+      "path": "src/Citizen/Municipality.Citizen.HttpApi/Municipality.Citizen.HttpApi.abppkg",
+      "folder": "src/Citizen"
+    },
+    "Municipality.HttpApi.Client": {
+      "path": "src/Municipality.HttpApi.Client/Municipality.HttpApi.Client.abppkg",
+      "folder": "src"
+    },
+    "Municipality.EntityFrameworkCore.Tests": {
+      "path": "test/Municipality.EntityFrameworkCore.Tests/Municipality.EntityFrameworkCore.Tests.abppkg",
+      "folder": "test"
+    },
+    "Municipality.EntityFrameworkCore": {
+      "path": "src/Common/Municipality.EntityFrameworkCore/Municipality.EntityFrameworkCore.abppkg",
+      "folder": "src/Common"
+    },
+    "Municipality.TestBase": {
+      "path": "test/Municipality.TestBase/Municipality.TestBase.abppkg",
+      "folder": "test"
+    },
+    "Municipality.Domain.Tests": {
+      "path": "test/Municipality.Domain.Tests/Municipality.Domain.Tests.abppkg",
+      "folder": "test"
+    },
+    "Municipality.HttpApi.Client.ConsoleTestApp": {
+      "path": "test/Municipality.HttpApi.Client.ConsoleTestApp/Municipality.HttpApi.Client.ConsoleTestApp.abppkg",
+      "folder": "test"
+    },
+    "Municipality.DbMigrator": {
+      "path": "src/Common/Municipality.DbMigrator/Municipality.DbMigrator.abppkg",
+      "folder": "src/Common"
+    },
+    "Municipality.HttpApi.Host": {
+      "path": "src/Municipality.HttpApi.Host/Municipality.HttpApi.Host.abppkg",
+      "folder": "src"
+    },
+    "Municipality.Domain": {
+      "path": "src/Common/Municipality.Domain/Municipality.Domain.abppkg",
+      "folder": "src/Common"
+    },
+    "Municipality.Admin.Application.Contracts": {
+      "path": "src/Admin/Municipality.Admin.Application.Contracts/Municipality.Admin.Application.Contracts.abppkg",
+      "folder": "src/Admin"
+    },
+    "Municipality.Admin.Application": {
+      "path": "src/Admin/Municipality.Admin.Application/Municipality.Admin.Application.abppkg",
+      "folder": "src/Admin"
+    },
+    "Municipality.Admin.HttpApi": {
+      "path": "src/Admin/Municipality.Admin.HttpApi/Municipality.Admin.HttpApi.abppkg",
+      "folder": "src/Admin"
+    }
+  }
+}
