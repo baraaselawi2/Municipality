@@ -1,45 +1,50 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
-using Municipality.Categories;
 using Municipality.Issues;
-using Volo.Abp.DependencyInjection;
 
 namespace Municipality.Admin.Issues;
 
 /// <summary>
-/// The issue aggregate in, the read model out. Classification names are looked up for the ids the
-/// requested issues actually reference rather than loading the whole category table on every call.
+/// Read rows in, DTOs out. The classification names and the images arrive on the row, so nothing here
+/// queries a table, and the same methods shape a paged list, a detail and the response of a mutation —
+/// which is why those three cannot report the same issue differently.
 /// </summary>
-public class IssueDtoMapper : ITransientDependency
+public static class IssueDtoMapper
 {
-    private readonly ICategoryRepository _categoryRepository;
-    private readonly ISubCategoryRepository _subCategoryRepository;
-
-    public IssueDtoMapper(
-        ICategoryRepository categoryRepository,
-        ISubCategoryRepository subCategoryRepository)
+    public static List<IssueDto> MapList(IReadOnlyList<IssueListRow> rows)
     {
-        _categoryRepository = categoryRepository;
-        _subCategoryRepository = subCategoryRepository;
+        return rows.Select(Map).ToList();
     }
 
-    public async Task<List<IssueDto>> MapListAsync(IReadOnlyList<Issue> issues)
+    public static IssueDto Map(IssueListRow row)
     {
-        var names = await GetNamesAsync(issues);
-
-        return issues.Select(issue => Map(issue, names)).ToList();
+        return new IssueDto
+        {
+            Id = row.Id,
+            TrackingNumber = row.TrackingNumber,
+            CitizenId = row.CitizenId,
+            MunicipalityId = row.MunicipalityId,
+            CurrentTeamId = row.CurrentTeamId,
+            CategoryId = row.CategoryId,
+            CategoryName = row.CategoryName,
+            SubCategoryId = row.SubCategoryId,
+            SubCategoryName = row.SubCategoryName,
+            Latitude = row.Latitude,
+            Longitude = row.Longitude,
+            Address = row.Address,
+            Description = row.Description,
+            Priority = row.Priority,
+            Status = row.Status,
+            CompletedAt = row.CompletedAt,
+            CreationTime = row.CreationTime,
+            Images = row.Images.Select(Map).ToList(),
+            OpenResolutionAttemptId = row.OpenResolutionAttemptId
+        };
     }
 
-    public async Task<IssueDto> MapAsync(Issue issue)
+    public static IssueDetailsDto MapDetails(IssueDetailRow detail)
     {
-        return Map(issue, await GetNamesAsync(new List<Issue> { issue }));
-    }
-
-    public async Task<IssueDetailsDto> MapDetailsAsync(Issue issue)
-    {
-        var dto = Map(issue, await GetNamesAsync(new List<Issue> { issue }));
+        var dto = Map(detail.Issue);
 
         return new IssueDetailsDto
         {
@@ -55,74 +60,21 @@ public class IssueDtoMapper : ITransientDependency
             Latitude = dto.Latitude,
             Longitude = dto.Longitude,
             Address = dto.Address,
+            Description = dto.Description,
             Priority = dto.Priority,
             Status = dto.Status,
             CompletedAt = dto.CompletedAt,
             CreationTime = dto.CreationTime,
             Images = dto.Images,
             OpenResolutionAttemptId = dto.OpenResolutionAttemptId,
-            ResolutionAttempts = issue.ResolutionAttempts
-                .OrderByDescending(x => x.SubmittedAt)
-                .Select(Map)
-                .ToList(),
-            TeamAssignments = issue.TeamAssignments
-                .OrderBy(x => x.AssignedAt)
-                .Select(Map)
-                .ToList(),
-            StatusHistory = issue.StatusHistory
-                .OrderBy(x => x.ChangedAt)
-                .Select(Map)
-                .ToList(),
-            PriorityHistory = issue.PriorityHistory
-                .OrderBy(x => x.ChangedAt)
-                .Select(Map)
-                .ToList()
+            ResolutionAttempts = detail.ResolutionAttempts.Select(Map).ToList(),
+            TeamAssignments = detail.TeamAssignments.Select(Map).ToList(),
+            StatusHistory = detail.StatusHistory.Select(Map).ToList(),
+            PriorityHistory = detail.PriorityHistory.Select(Map).ToList()
         };
     }
 
-    private async Task<NameLookup> GetNamesAsync(IReadOnlyList<Issue> issues)
-    {
-        if (issues.Count == 0)
-        {
-            return NameLookup.Empty;
-        }
-
-        var categoryIds = issues.Select(x => x.CategoryId).Distinct().ToList();
-        var subCategoryIds = issues.Select(x => x.SubCategoryId).Distinct().ToList();
-
-        return new NameLookup(
-            (await _categoryRepository.GetListAsync(x => categoryIds.Contains(x.Id)))
-                .ToDictionary(x => x.Id, x => x.Name),
-            (await _subCategoryRepository.GetListAsync(x => subCategoryIds.Contains(x.Id)))
-                .ToDictionary(x => x.Id, x => x.Name));
-    }
-
-    private static IssueDto Map(Issue issue, NameLookup names)
-    {
-        return new IssueDto
-        {
-            Id = issue.Id,
-            TrackingNumber = issue.TrackingNumber,
-            CitizenId = issue.CitizenId,
-            MunicipalityId = issue.MunicipalityId,
-            CurrentTeamId = issue.CurrentTeamId,
-            CategoryId = issue.CategoryId,
-            CategoryName = names.CategoryNames.GetValueOrDefault(issue.CategoryId),
-            SubCategoryId = issue.SubCategoryId,
-            SubCategoryName = names.SubCategoryNames.GetValueOrDefault(issue.SubCategoryId),
-            Latitude = issue.Location.Latitude,
-            Longitude = issue.Location.Longitude,
-            Address = issue.Location.Address,
-            Priority = issue.Priority,
-            Status = issue.Status,
-            CompletedAt = issue.CompletedAt,
-            CreationTime = issue.CreationTime,
-            Images = issue.Images.Select(Map).ToList(),
-            OpenResolutionAttemptId = issue.OpenResolutionAttempt?.Id
-        };
-    }
-
-    private static IssueImageDto Map(IssueImage image)
+    private static IssueImageDto Map(IssueImageRow image)
     {
         return new IssueImageDto
         {
@@ -134,7 +86,7 @@ public class IssueDtoMapper : ITransientDependency
         };
     }
 
-    private static ResolutionAttemptDto Map(ResolutionAttempt attempt)
+    private static ResolutionAttemptDto Map(ResolutionAttemptRow attempt)
     {
         return new ResolutionAttemptDto
         {
@@ -149,7 +101,7 @@ public class IssueDtoMapper : ITransientDependency
         };
     }
 
-    private static ResolutionAttachmentDto Map(ResolutionAttachment attachment)
+    private static ResolutionAttachmentDto Map(ResolutionAttachmentRow attachment)
     {
         return new ResolutionAttachmentDto
         {
@@ -160,7 +112,7 @@ public class IssueDtoMapper : ITransientDependency
         };
     }
 
-    private static IssueTeamAssignmentDto Map(IssueTeamAssignment assignment)
+    private static IssueTeamAssignmentDto Map(IssueTeamAssignmentRow assignment)
     {
         return new IssueTeamAssignmentDto
         {
@@ -171,7 +123,7 @@ public class IssueDtoMapper : ITransientDependency
         };
     }
 
-    private static IssueStatusHistoryDto Map(IssueStatusHistory history)
+    private static IssueStatusHistoryDto Map(IssueStatusEventRow history)
     {
         return new IssueStatusHistoryDto
         {
@@ -183,7 +135,7 @@ public class IssueDtoMapper : ITransientDependency
         };
     }
 
-    private static IssuePriorityHistoryDto Map(IssuePriorityHistory history)
+    private static IssuePriorityHistoryDto Map(IssuePriorityEventRow history)
     {
         return new IssuePriorityHistoryDto
         {
@@ -192,13 +144,5 @@ public class IssueDtoMapper : ITransientDependency
             ChangedAt = history.ChangedAt,
             ChangedBy = history.ChangedBy
         };
-    }
-
-    private sealed record NameLookup(
-        IReadOnlyDictionary<Guid, string> CategoryNames,
-        IReadOnlyDictionary<Guid, string> SubCategoryNames)
-    {
-        public static readonly NameLookup Empty =
-            new(new Dictionary<Guid, string>(), new Dictionary<Guid, string>());
     }
 }

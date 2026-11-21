@@ -35,6 +35,7 @@ public class EfCoreUserOrganizationAssignmentRepository
         CancellationToken cancellationToken = default)
     {
         return await (await GetDbSetAsync())
+            .AsNoTracking()
             .Where(x => x.OrganizationId == organizationId && x.EndedAt == null)
             .OrderBy(x => x.AssignedAt)
             .ThenBy(x => x.Id)
@@ -56,7 +57,11 @@ public class EfCoreUserOrganizationAssignmentRepository
         Guid organizationId,
         CancellationToken cancellationToken = default)
     {
+        /* Only the recipient ids are read out of these rows, by the notification resolver, and the
+         * paged list above is mapped straight to a DTO. FindCurrentByUserIdAsync stays tracked: a
+         * manager ends the assignment it returns before inserting the next one. */
         return await (await GetDbSetAsync())
+            .AsNoTracking()
             .Where(x => x.OrganizationId == organizationId && x.EndedAt == null)
             .ToListAsync(GetCancellationToken(cancellationToken));
     }

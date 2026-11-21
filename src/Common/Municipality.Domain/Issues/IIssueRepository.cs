@@ -1,11 +1,15 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Volo.Abp.Domain.Repositories;
 
 namespace Municipality.Issues;
 
+/// <summary>
+/// The aggregate's own persistence: the full state machine for a transition, plus the pre-insert
+/// collision check. Everything that only reports an issue's fields back is a read model on
+/// <see cref="IIssueQueryStore"/>, not a method here.
+/// </summary>
 public interface IIssueRepository : IRepository<Issue, Guid>
 {
     Task<Issue?> FindWithDetailsAsync(
@@ -14,27 +18,5 @@ public interface IIssueRepository : IRepository<Issue, Guid>
 
     Task<bool> TrackingNumberExistsAsync(
         string trackingNumber,
-        CancellationToken cancellationToken = default);
-
-    Task<List<Issue>> GetPagedListAsync(
-        IssueListFilter filter,
-        int maxResultCount,
-        int skipCount,
-        CancellationToken cancellationToken = default);
-
-    Task<long> GetCountAsync(
-        IssueListFilter filter,
-        CancellationToken cancellationToken = default);
-
-    Task<List<Issue>> GetListAsync(
-        IssueListFilter filter,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Reports need the resolution attempts of every issue in scope at once; the paged reads do not
-    /// load them.
-    /// </summary>
-    Task<List<Issue>> GetListWithAttemptsAsync(
-        IssueListFilter filter,
         CancellationToken cancellationToken = default);
 }

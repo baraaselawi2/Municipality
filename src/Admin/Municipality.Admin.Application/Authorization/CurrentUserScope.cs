@@ -35,7 +35,7 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
     ];
     private readonly ICurrentUser _currentUser;
     private readonly MunicipalityScopeOptions _scopeOptions;
-    private readonly IOrganizationRepository _organizationRepository;
+    private readonly IOrganizationQueryStore _organizationQueryStore;
     private readonly IUserOrganizationAssignmentRepository _userOrganizationAssignmentRepository;
     private readonly ITeamRepository _teamRepository;
     private readonly IEmployeeTeamAssignmentRepository _employeeTeamAssignmentRepository;
@@ -46,7 +46,7 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
     public CurrentUserScope(
         ICurrentUser currentUser,
         IOptions<MunicipalityScopeOptions> scopeOptions,
-        IOrganizationRepository organizationRepository,
+        IOrganizationQueryStore organizationQueryStore,
         IUserOrganizationAssignmentRepository userOrganizationAssignmentRepository,
         ITeamRepository teamRepository,
         IEmployeeTeamAssignmentRepository employeeTeamAssignmentRepository,
@@ -54,7 +54,7 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
     {
         _currentUser = currentUser;
         _scopeOptions = scopeOptions.Value;
-        _organizationRepository = organizationRepository;
+        _organizationQueryStore = organizationQueryStore;
         _userOrganizationAssignmentRepository = userOrganizationAssignmentRepository;
         _teamRepository = teamRepository;
         _employeeTeamAssignmentRepository = employeeTeamAssignmentRepository;
@@ -213,9 +213,9 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
 
         if (assignedOrganization != null)
         {
-            var subtree = new List<Organization> { assignedOrganization };
-            subtree.AddRange(await _organizationRepository
-                .GetDescendantsAsync(assignedOrganization.Id, cancellationToken: cancellationToken));
+            var subtree = new List<OrganizationScopeRow> { assignedOrganization };
+            subtree.AddRange(await _organizationQueryStore
+                .GetDescendantScopeRowsAsync(assignedOrganization.Id, cancellationToken: cancellationToken));
 
             AddToScope(subtree, organizationIds, municipalityIds);
         }
@@ -235,9 +235,8 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
                     .ToList();
 
                 AddToScope(
-                    await _organizationRepository.GetListAsync(
-                        x => ownMunicipalityIds.Contains(x.Id),
-                        false,
+                    await _organizationQueryStore.GetScopeRowsAsync(
+                        ownMunicipalityIds,
                         cancellationToken),
                     organizationIds,
                     municipalityIds);
@@ -292,7 +291,7 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
             globalRoleNames.Contains(roleName, StringComparer.OrdinalIgnoreCase));
     }
 
-    private async Task<Organization?> GetAssignedOrganizationAsync(
+    private async Task<OrganizationScopeRow?> GetAssignedOrganizationAsync(
         Guid userId,
         CancellationToken cancellationToken)
     {
@@ -304,8 +303,10 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
             return null;
         }
 
-        return await _organizationRepository
-            .FindAsync(assignment.OrganizationId, cancellationToken: cancellationToken);
+        /* Scope reads two columns of the assigned node, not the node: an aggregate here would carry
+         * the municipality's whole polygon into every authorized request. */
+        return await _organizationQueryStore
+            .GetScopeRowAsync(assignment.OrganizationId, cancellationToken);
     }
 
     private async Task<List<Guid>> GetOwnTeamIdsAsync(Guid userId, CancellationToken cancellationToken)
@@ -332,7 +333,7 @@ public class CurrentUserScope : ICurrentUserScope, ITransientDependency
     }
 
     private static void AddToScope(
-        IEnumerable<Organization> organizations,
+        IEnumerable<OrganizationScopeRow> organizations,
         HashSet<Guid> organizationIds,
         HashSet<Guid> municipalityIds)
     {

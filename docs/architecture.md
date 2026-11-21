@@ -2,9 +2,11 @@
 
 Municipality Issue Management System — one solution, two web applications, one shared backend.
 
-Status: **Phase 1 (solution foundation) complete.** No domain entities, application services or use
-case screens exist yet; see [implementation-context.md](implementation-context.md) for what the next
-phase must add.
+Status: **backend complete** — the ten delivery phases plus the 2026-11-21 CQRS read-model and
+`Issue.Description` pass (§6.1, and implementation-context.md §1). Domain aggregates, application
+services and 61 project routes exist and are probe-verified. The two Vue frontends are still the Phase-1
+scaffold; see [frontend-implementation-context.md](frontend-implementation-context.md) for what they must
+add.
 
 ## 1. Shape of the solution
 
@@ -198,8 +200,33 @@ Three things the schema does that a reader should not have to rediscover:
   `issues/{issueId}/{images|resolutions}/{fileId}`. Nothing outside `IFileStorage` touches them, and
   the caller-supplied file name is only ever metadata on the row, never part of the key.
 
-## 7. Frontends
+### 6.1 Read models: projected reads, aggregate writes
 
+Added with the CQRS pass (2026-11-21), recorded in [cqrs-read-model-audit.md](cqrs-read-model-audit.md).
+The rule the whole backend now follows:
+
+- **A write loads the aggregate.** `*Manager` → `FindWithDetailsAsync` → aggregate method → save. No
+  projection is ever used to mutate, and no business rule moved out of the aggregate.
+- **A read projects the columns its endpoint answers with.** Two query stores exist, one per table that
+  was paying for whole aggregates on reads: `IIssueQueryStore` and `IOrganizationQueryStore`. The
+  interfaces and their row types (`IssueListRow`, `IssueDetailRow`, `OrganizationScopeRow`, … — plain
+  `sealed record`s with init-only properties, no behaviour, no workflow rules) live in
+  `Municipality.Domain`, **not** in the EntityFrameworkCore project, because the application assemblies
+  reference Domain and Contracts only. The implementations (`EfCoreIssueQueryStore`,
+  `EfCoreOrganizationQueryStore`) live with the other EF Core classes.
+- Every store method is `AsNoTracking()` and ends in a `Select`. The mappers in the application layer
+  (`IssueDtoMapper`, `CitizenIssueDtoMapper`) now hold presentation logic only — no queries — and the
+  DTOs in Contracts did not change.
+- Both stores implement ABP's `IUnitOfWorkEnabled`, the marker ABP's own repositories carry. Without it a
+  caller that is not an application service (e.g. `ICurrentUserScope` used directly) has no ambient unit
+  of work and `IDbContextProvider` refuses to create a `DbContext`. This was found by the EF Core test
+  suite, not by the HTTP probes.
+- Small reads that a store would not improve stayed repository reads with `AsNoTracking()` added —
+  notifications, teams, assignments, categories. No generic repository, no MediatR, no `IQueryHandler`
+  abstraction, no `CQRS/` folder, no SQL view, no read table, no second database. Views and read tables
+  have written re-entry criteria in the audit (§7, §8) and none of them is met yet.
+
+## 7. Frontends
 Vue 3 + Vite + TypeScript, hand-written: there is no official ABP Vue startup template, and the
 brief specified Vue with the fallback decided in favour of building the wiring ourselves. Each app
 contains:

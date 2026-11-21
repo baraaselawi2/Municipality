@@ -23,5 +23,13 @@ public class CreateIssueDto
     [StringLength(IssueConsts.AddressMaxLength)]
     public string? Address { get; set; }
 
+    /// <summary>
+    /// Optional at the contract so an older client still posts, and the citizen form asks for it.
+    /// The aggregate keeps the length invariant; this attribute only turns an over-long post into a
+    /// 400 before anything is stored or uploaded.
+    /// </summary>
+    [StringLength(IssueConsts.DescriptionMaxLength)]
+    public string? Description { get; set; }
+
     public List<IRemoteStreamContent> Images { get; set; } = new();
 }

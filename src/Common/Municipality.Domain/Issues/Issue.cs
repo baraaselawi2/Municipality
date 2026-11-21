@@ -28,6 +28,12 @@ public class Issue : FullAuditedAggregateRoot<Guid>
 
     public Location Location { get; private set; }
 
+    /// <summary>
+    /// What the citizen wrote about the report. Optional in the contract and stored as null when the
+    /// form left it out, so "no description" has one representation rather than three.
+    /// </summary>
+    public string? Description { get; private set; }
+
     public IssuePriority? Priority { get; private set; }
 
     public IssueStatus Status { get; private set; }
@@ -62,6 +68,7 @@ public class Issue : FullAuditedAggregateRoot<Guid>
         Guid categoryId,
         Guid subCategoryId,
         Location location,
+        string? description,
         string trackingNumber,
         DateTime createdAt)
         : base(id)
@@ -71,6 +78,11 @@ public class Issue : FullAuditedAggregateRoot<Guid>
         CategoryId = categoryId;
         SubCategoryId = subCategoryId;
         Location = location;
+        Description = string.IsNullOrWhiteSpace(description) ? null : description;
+        Check.Length(
+            Description,
+            nameof(description),
+            IssueConsts.DescriptionMaxLength);
         TrackingNumber = Check.NotNullOrWhiteSpace(
             trackingNumber,
             nameof(trackingNumber),

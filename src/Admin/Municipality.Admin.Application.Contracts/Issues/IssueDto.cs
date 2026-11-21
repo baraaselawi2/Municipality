@@ -30,6 +30,11 @@ public class IssueDto
 
     public string? Address { get; set; }
 
+    /// <summary>
+    /// The citizen's own text for the report. Null for issues filed before the field existed.
+    /// </summary>
+    public string? Description { get; set; }
+
     public IssuePriority? Priority { get; set; }
 
     public IssueStatus Status { get; set; }

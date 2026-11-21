@@ -45,6 +45,7 @@ public class EfCoreEmployeeTeamAssignmentRepository
         CancellationToken cancellationToken = default)
     {
         return await (await GetDbSetAsync())
+            .AsNoTracking()
             .Where(x => x.TeamId == teamId && x.EndedAt == null)
             .OrderBy(x => x.AssignedAt)
             .ThenBy(x => x.Id)

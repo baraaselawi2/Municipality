@@ -37,6 +37,7 @@ public class EfCoreNotificationRepository
         CancellationToken cancellationToken = default)
     {
         return await (await GetDbSetAsync())
+            .AsNoTracking()
             .Where(x => x.UserId == userId)
             .WhereIf(unreadOnly == true, x => !x.IsRead)
             .OrderByDescending(x => x.CreationTime)

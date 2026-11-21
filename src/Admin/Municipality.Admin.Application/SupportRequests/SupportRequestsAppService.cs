@@ -16,23 +16,23 @@ public class SupportRequestsAppService : MunicipalityAdminAppService, ISupportRe
 {
     private readonly SupportRequestManager _supportRequestManager;
     private readonly ISupportRequestRepository _supportRequestRepository;
-    private readonly IOrganizationRepository _organizationRepository;
-    private readonly IIssueRepository _issueRepository;
+    private readonly IOrganizationQueryStore _organizationQueryStore;
+    private readonly IIssueQueryStore _issueQueryStore;
     private readonly IUserOrganizationAssignmentRepository _assignmentRepository;
     private readonly ICurrentUserScope _currentUserScope;
 
     public SupportRequestsAppService(
         SupportRequestManager supportRequestManager,
         ISupportRequestRepository supportRequestRepository,
-        IOrganizationRepository organizationRepository,
-        IIssueRepository issueRepository,
+        IOrganizationQueryStore organizationQueryStore,
+        IIssueQueryStore issueQueryStore,
         IUserOrganizationAssignmentRepository assignmentRepository,
         ICurrentUserScope currentUserScope)
     {
         _supportRequestManager = supportRequestManager;
         _supportRequestRepository = supportRequestRepository;
-        _organizationRepository = organizationRepository;
-        _issueRepository = issueRepository;
+        _organizationQueryStore = organizationQueryStore;
+        _issueQueryStore = issueQueryStore;
         _assignmentRepository = assignmentRepository;
         _currentUserScope = currentUserScope;
     }
@@ -178,12 +178,12 @@ public class SupportRequestsAppService : MunicipalityAdminAppService, ISupportRe
             .Distinct()
             .ToList();
 
-        var organizationNames = (await _organizationRepository.GetListAsync(x => organizationIds.Contains(x.Id)))
+        var organizationNames = (await _organizationQueryStore.GetListRowsAsync(organizationIds))
             .ToDictionary(x => x.Id, x => x.Name);
 
         var issueIds = requests.Select(x => x.IssueId).Distinct().ToList();
 
-        var trackingNumbers = (await _issueRepository.GetListAsync(x => issueIds.Contains(x.Id)))
+        var trackingNumbers = (await _issueQueryStore.GetTrackingNumberRowsAsync(issueIds))
             .ToDictionary(x => x.Id, x => x.TrackingNumber);
 
         return requests.Select(request => new SupportRequestDto
