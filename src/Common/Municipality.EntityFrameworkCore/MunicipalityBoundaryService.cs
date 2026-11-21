@@ -28,11 +28,11 @@ public class NtsMunicipalityBoundaryService : IMunicipalityBoundaryService, ITra
 
     private static readonly GeometryFactory GeometryFactory = Services.CreateGeometryFactory(4326);
 
-    private readonly IOrganizationRepository _organizationRepository;
+    private readonly IOrganizationQueryStore _organizationQueryStore;
 
-    public NtsMunicipalityBoundaryService(IOrganizationRepository organizationRepository)
+    public NtsMunicipalityBoundaryService(IOrganizationQueryStore organizationQueryStore)
     {
-        _organizationRepository = organizationRepository;
+        _organizationQueryStore = organizationQueryStore;
     }
 
     public async Task<BoundaryEnvelope> ValidateAsync(
@@ -55,21 +55,11 @@ public class NtsMunicipalityBoundaryService : IMunicipalityBoundaryService, ITra
             geometry.EnvelopeInternal.MinX,
             geometry.EnvelopeInternal.MaxX);
 
-        var others = await _organizationRepository.GetListAsync(
-            x => x.Type == OrganizationType.Municipality
-                 && x.IsActive
-                 && x.BoundaryWkt != null
-                 && (selfOrganizationId == null || x.Id != selfOrganizationId),
-            includeDetails: false,
-            cancellationToken: cancellationToken);
+        var others = await _organizationQueryStore
+            .GetOverlappingBoundaryRowsAsync(envelope, selfOrganizationId, cancellationToken);
 
         foreach (var other in others)
         {
-            if (!OverlapsEnvelope(envelope, other))
-            {
-                continue;
-            }
-
             var otherGeometry = Parse(other.BoundaryWkt!);
 
             if (geometry.Relate(otherGeometry, InteriorIntersectsMatrix))
@@ -90,16 +80,8 @@ public class NtsMunicipalityBoundaryService : IMunicipalityBoundaryService, ITra
     {
         /* The envelope columns narrow the candidates in SQL; the exact test runs in memory on at
          * most the handful of municipalities whose bounding box contains the point. */
-        var candidates = await _organizationRepository.GetListAsync(
-            x => x.Type == OrganizationType.Municipality
-                 && x.IsActive
-                 && x.BoundaryWkt != null
-                 && x.BoundaryMinLatitude <= latitude
-                 && x.BoundaryMaxLatitude >= latitude
-                 && x.BoundaryMinLongitude <= longitude
-                 && x.BoundaryMaxLongitude >= longitude,
-            includeDetails: false,
-            cancellationToken: cancellationToken);
+        var candidates = await _organizationQueryStore
+            .GetBoundaryCandidatesAsync(latitude, longitude, cancellationToken);
 
         var point = GeometryFactory.CreatePoint(new Coordinate(longitude, latitude));
 
@@ -116,14 +98,6 @@ public class NtsMunicipalityBoundaryService : IMunicipalityBoundaryService, ITra
         }
 
         return null;
-    }
-
-    private static bool OverlapsEnvelope(BoundaryEnvelope envelope, Organization other)
-    {
-        return other.BoundaryMinLatitude <= envelope.MaxLatitude &&
-               other.BoundaryMaxLatitude >= envelope.MinLatitude &&
-               other.BoundaryMinLongitude <= envelope.MaxLongitude &&
-               other.BoundaryMaxLongitude >= envelope.MinLongitude;
     }
 
     private static Geometry Parse(string wkt)

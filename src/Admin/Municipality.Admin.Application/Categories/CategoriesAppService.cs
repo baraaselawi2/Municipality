@@ -40,7 +40,8 @@ public class CategoriesAppService : MunicipalityAdminAppService, ICategoriesAppS
             return new ListResultDto<CategoryDto>(new List<CategoryDto>());
         }
 
-        var subCategories = await _subCategoryRepository.GetListAsync();
+        var subCategories = await _subCategoryRepository.GetByCategoryIdsAsync(
+            categories.Select(x => x.Id).ToList());
 
         var byCategory = subCategories
             .GroupBy(x => x.CategoryId)

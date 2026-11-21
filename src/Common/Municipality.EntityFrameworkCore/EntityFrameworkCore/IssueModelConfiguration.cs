@@ -18,6 +18,10 @@ internal static class IssueModelConfiguration
                 .IsRequired()
                 .HasMaxLength(IssueConsts.TrackingNumberMaxLength);
 
+            /* Nullable with a bounded length: a report filed before the field exists, or one filed
+             * without text, stores NULL rather than an empty string. */
+            b.Property(x => x.Description).HasMaxLength(IssueConsts.DescriptionMaxLength);
+
             b.OwnsOne(x => x.Location, location =>
             {
                 location.Property(x => x.Latitude).HasColumnType("double precision").IsRequired();

@@ -33,6 +33,7 @@ public class EfCoreCategoryRepository
         CancellationToken cancellationToken = default)
     {
         return await (await GetDbSetAsync())
+            .AsNoTracking()
             .WhereIf(activeOnly.HasValue, x => x.IsActive == activeOnly!.Value)
             .WhereIf(!string.IsNullOrWhiteSpace(name), x => x.Name.Contains(name!))
             .OrderBy(x => x.Name)

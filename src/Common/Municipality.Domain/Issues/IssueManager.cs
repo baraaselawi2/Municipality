@@ -59,6 +59,7 @@ public class IssueManager : DomainService
         Guid categoryId,
         Guid subCategoryId,
         Location location,
+        string? description,
         IReadOnlyList<StoredFile> images,
         CancellationToken cancellationToken = default)
     {
@@ -99,6 +100,7 @@ public class IssueManager : DomainService
             categoryId,
             subCategory.Id,
             location,
+            description,
             await GenerateTrackingNumberAsync(cancellationToken),
             now);
 

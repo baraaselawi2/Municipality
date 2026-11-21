@@ -30,14 +30,18 @@ public class CitizenCategoriesAppService : MunicipalityCitizenAppService, ICitiz
             return new List<CitizenCategoryDto>();
         }
 
-        var subCategories = await _subCategoryRepository.GetListAsync();
+        var subCategories = (await _subCategoryRepository
+                .GetByCategoryIdsAsync(categories.Select(x => x.Id).ToList(), activeOnly: true))
+            .GroupBy(x => x.CategoryId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
+        /* The ordering stays here, in memory: this endpoint has always re-sorted the loaded children
+         * with the culture comparer, so moving it into SQL would change which name comes first. */
         return categories.Select(category => new CitizenCategoryDto
         {
             Id = category.Id,
             Name = category.Name,
-            SubCategories = subCategories
-                .Where(x => x.CategoryId == category.Id && x.IsActive)
+            SubCategories = (subCategories.GetValueOrDefault(category.Id) ?? new List<SubCategory>())
                 .OrderBy(x => x.Name)
                 .Select(x => new CitizenSubCategoryDto
                 {

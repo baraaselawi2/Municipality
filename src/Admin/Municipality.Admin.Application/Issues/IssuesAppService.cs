@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,32 +18,29 @@ namespace Municipality.Admin.Issues;
 public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
 {
     private readonly IssueManager _issueManager;
-    private readonly IIssueRepository _issueRepository;
+    private readonly IIssueQueryStore _issueQueryStore;
     private readonly ICurrentUserScope _currentUserScope;
     private readonly ISupervisorTeamAssignmentRepository _supervisorTeamAssignmentRepository;
     private readonly IEmployeeTeamAssignmentRepository _employeeTeamAssignmentRepository;
     private readonly FileAcceptor _fileAcceptor;
     private readonly IFileStorage _fileStorage;
-    private readonly IssueDtoMapper _dtoMapper;
 
     public IssuesAppService(
         IssueManager issueManager,
-        IIssueRepository issueRepository,
+        IIssueQueryStore issueQueryStore,
         ICurrentUserScope currentUserScope,
         ISupervisorTeamAssignmentRepository supervisorTeamAssignmentRepository,
         IEmployeeTeamAssignmentRepository employeeTeamAssignmentRepository,
         FileAcceptor fileAcceptor,
-        IFileStorage fileStorage,
-        IssueDtoMapper dtoMapper)
+        IFileStorage fileStorage)
     {
         _issueManager = issueManager;
-        _issueRepository = issueRepository;
+        _issueQueryStore = issueQueryStore;
         _currentUserScope = currentUserScope;
         _supervisorTeamAssignmentRepository = supervisorTeamAssignmentRepository;
         _employeeTeamAssignmentRepository = employeeTeamAssignmentRepository;
         _fileAcceptor = fileAcceptor;
         _fileStorage = fileStorage;
-        _dtoMapper = dtoMapper;
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.View)]
@@ -52,7 +48,7 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     {
         var scope = await _currentUserScope.ResolveAsync();
 
-        /* The order the requirements fix (priority first, then newest) lives in the repository;
+        /* The order the requirements fix (priority first, then newest) lives in the query filter;
          * free-form sorting would let a caller reorder across their scope boundary. */
         var filter = new IssueListFilter(
             ScopedMunicipalityIds: scope.IsGlobal || scope.IsTeamScoped ? null : scope.MunicipalityIds,
@@ -67,22 +63,25 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
             CreatedFrom: input.CreatedFrom,
             CreatedTo: input.CreatedTo);
 
-        var totalCount = await _issueRepository.GetCountAsync(filter);
-        var issues = await _issueRepository.GetPagedListAsync(
-            filter,
-            input.MaxResultCount,
-            input.SkipCount);
+        var totalCount = await _issueQueryStore.GetCountAsync(filter);
+        var rows = await _issueQueryStore.GetListAsync(filter, input.MaxResultCount, input.SkipCount);
 
-        return new PagedResultDto<IssueDto>(totalCount, await _dtoMapper.MapListAsync(issues));
+        return new PagedResultDto<IssueDto>(totalCount, IssueDtoMapper.MapList(rows));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.View)]
     public async Task<IssueDetailsDto> GetAsync(Guid id)
     {
         var scope = await _currentUserScope.ResolveAsync();
-        var issue = await GetVisibleIssueAsync(id, scope, withDetails: true);
+        var detail = await _issueQueryStore.GetDetailAsync(id)
+                     ?? throw MunicipalityExceptions.NotFound();
 
-        return await _dtoMapper.MapDetailsAsync(issue);
+        if (!IsVisible(detail.Issue, scope))
+        {
+            throw MunicipalityExceptions.NotFound();
+        }
+
+        return IssueDtoMapper.MapDetails(detail);
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.View)]
@@ -98,13 +97,13 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
             HasOpenResolutionAttempt = true
         };
 
-        var totalCount = await _issueRepository.GetCountAsync(filter);
-        var issues = await _issueRepository.GetPagedListAsync(
+        var totalCount = await _issueQueryStore.GetCountAsync(filter);
+        var rows = await _issueQueryStore.GetListAsync(
             filter,
             input.MaxResultCount,
             input.SkipCount);
 
-        return new PagedResultDto<IssueDto>(totalCount, await _dtoMapper.MapListAsync(issues));
+        return new PagedResultDto<IssueDto>(totalCount, IssueDtoMapper.MapList(rows));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.SetPriority)]
@@ -112,12 +111,11 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     {
         var scope = await _currentUserScope.ResolveAsync();
         EnsureBranchLevel(scope);
-        await GetVisibleIssueAsync(id, scope);
+        await EnsureIssueVisibleAsync(id, scope);
 
-        return await _dtoMapper.MapAsync(await _issueManager.SetPriorityAsync(
-            id,
-            input.Priority,
-            CurrentUserId()));
+        await _issueManager.SetPriorityAsync(id, input.Priority, CurrentUserId());
+
+        return IssueDtoMapper.Map(await GetIssueRowAsync(id));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.AssignTeam)]
@@ -125,14 +123,16 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     {
         var scope = await _currentUserScope.ResolveAsync();
         EnsureBranchLevel(scope);
-        await GetVisibleIssueAsync(input.IssueId, scope);
+        await EnsureIssueVisibleAsync(input.IssueId, scope);
         await _currentUserScope.EnsureTeamInScopeAsync(input.TeamId);
 
-        return await _dtoMapper.MapAsync(await _issueManager.AssignTeamAsync(
+        await _issueManager.AssignTeamAsync(
             input.IssueId,
             input.TeamId,
             isReassignment: false,
-            CurrentUserId()));
+            CurrentUserId());
+
+        return IssueDtoMapper.Map(await GetIssueRowAsync(input.IssueId));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.AssignTeam)]
@@ -140,14 +140,16 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     {
         var scope = await _currentUserScope.ResolveAsync();
         EnsureBranchLevel(scope);
-        await GetVisibleIssueAsync(input.IssueId, scope);
+        await EnsureIssueVisibleAsync(input.IssueId, scope);
         await _currentUserScope.EnsureTeamInScopeAsync(input.TeamId);
 
-        return await _dtoMapper.MapAsync(await _issueManager.AssignTeamAsync(
+        await _issueManager.AssignTeamAsync(
             input.IssueId,
             input.TeamId,
             isReassignment: true,
-            CurrentUserId()));
+            CurrentUserId());
+
+        return IssueDtoMapper.Map(await GetIssueRowAsync(input.IssueId));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.SubmitResolution)]
@@ -155,7 +157,12 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     public async Task<IssueDto> SubmitResolutionAsync(SubmitResolutionDto input)
     {
         var scope = await _currentUserScope.ResolveAsync();
-        var issue = await GetVisibleIssueAsync(input.IssueId, scope);
+        var issue = await GetIssueRowAsync(input.IssueId);
+
+        if (!IsVisible(issue, scope))
+        {
+            throw MunicipalityExceptions.NotFound();
+        }
 
         await EnsureTeamSupervisorAsync(issue.CurrentTeamId);
 
@@ -167,11 +174,11 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
 
         try
         {
-            return await _dtoMapper.MapAsync(await _issueManager.SubmitResolutionAsync(
+            await _issueManager.SubmitResolutionAsync(
                 issue.Id,
                 CurrentUserId(),
                 input.Description,
-                saved));
+                saved);
         }
         catch
         {
@@ -179,6 +186,8 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
             await _fileAcceptor.DeleteAsync(saved);
             throw;
         }
+
+        return IssueDtoMapper.Map(await GetIssueRowAsync(issue.Id));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.Verify)]
@@ -186,12 +195,11 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     {
         var scope = await _currentUserScope.ResolveAsync();
         EnsureBranchLevel(scope);
-        await GetVisibleIssueAsync(input.IssueId, scope);
+        await EnsureIssueVisibleAsync(input.IssueId, scope);
 
-        return await _dtoMapper.MapAsync(await _issueManager.ApproveResolutionAsync(
-            input.IssueId,
-            input.AttemptId,
-            CurrentUserId()));
+        await _issueManager.ApproveResolutionAsync(input.IssueId, input.AttemptId, CurrentUserId());
+
+        return IssueDtoMapper.Map(await GetIssueRowAsync(input.IssueId));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.RejectResolution)]
@@ -199,20 +207,27 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     {
         var scope = await _currentUserScope.ResolveAsync();
         EnsureBranchLevel(scope);
-        await GetVisibleIssueAsync(input.IssueId, scope);
+        await EnsureIssueVisibleAsync(input.IssueId, scope);
 
-        return await _dtoMapper.MapAsync(await _issueManager.RejectResolutionAsync(
+        await _issueManager.RejectResolutionAsync(
             input.IssueId,
             input.AttemptId,
             input.Reason,
-            CurrentUserId()));
+            CurrentUserId());
+
+        return IssueDtoMapper.Map(await GetIssueRowAsync(input.IssueId));
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.MarkWorkReady)]
     public async Task MarkWorkReadyAsync(MarkWorkReadyDto input)
     {
         var scope = await _currentUserScope.ResolveAsync();
-        var issue = await GetVisibleIssueAsync(input.IssueId, scope);
+        var issue = await GetIssueRowAsync(input.IssueId);
+
+        if (!IsVisible(issue, scope))
+        {
+            throw MunicipalityExceptions.NotFound();
+        }
 
         /* Who may raise it is checked here; what the workflow does with it belongs to the manager. */
         await EnsureTeamEmployeeAsync(issue.CurrentTeamId);
@@ -224,12 +239,15 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
     public async Task<FileContentDto> GetImageAsync(Guid issueId, Guid imageId)
     {
         var scope = await _currentUserScope.ResolveAsync();
-        var issue = await GetVisibleIssueAsync(issueId, scope, withDetails: true);
+        var file = await _issueQueryStore.GetImageFileAsync(issueId, imageId)
+                   ?? throw MunicipalityExceptions.NotFound();
 
-        var image = issue.Images.FirstOrDefault(x => x.Id == imageId)
-                    ?? throw MunicipalityExceptions.NotFound();
+        if (!IsVisible(file, scope))
+        {
+            throw MunicipalityExceptions.NotFound();
+        }
 
-        return await ReadAsync(image.StorageKey, image.FileName, image.ContentType);
+        return await ReadAsync(file);
     }
 
     [Authorize(MunicipalityAdminPermissions.Issues.View)]
@@ -239,15 +257,18 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
         Guid attachmentId)
     {
         var scope = await _currentUserScope.ResolveAsync();
-        var issue = await GetVisibleIssueAsync(issueId, scope, withDetails: true);
+        var file = await _issueQueryStore.GetResolutionAttachmentFileAsync(
+            issueId,
+            attemptId,
+            attachmentId)
+                   ?? throw MunicipalityExceptions.NotFound();
 
-        var attempt = issue.ResolutionAttempts.FirstOrDefault(x => x.Id == attemptId)
-                      ?? throw MunicipalityExceptions.NotFound();
+        if (!IsVisible(file, scope))
+        {
+            throw MunicipalityExceptions.NotFound();
+        }
 
-        var attachment = attempt.Attachments.FirstOrDefault(x => x.Id == attachmentId)
-                         ?? throw MunicipalityExceptions.NotFound();
-
-        return await ReadAsync(attachment.StorageKey, attachment.FileName, attachment.ContentType);
+        return await ReadAsync(file);
     }
 
     private Guid CurrentUserId()
@@ -267,24 +288,37 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
         }
     }
 
-    private async Task<Issue> GetVisibleIssueAsync(
-        Guid id,
-        UserScope scope,
-        bool withDetails = false)
+    private async Task<IssueListRow> GetIssueRowAsync(Guid id)
     {
-        var issue = withDetails
-            ? await _issueRepository.FindWithDetailsAsync(id)
-            : await _issueRepository.FindAsync(id);
+        return await _issueQueryStore.GetListRowAsync(id)
+               ?? throw MunicipalityExceptions.NotFound();
+    }
 
-        if (issue == null || !IsVisible(issue, scope))
+    private async Task EnsureIssueVisibleAsync(Guid id, UserScope scope)
+    {
+        var row = await _issueQueryStore.GetListRowAsync(id);
+
+        if (row == null || !IsVisible(row, scope))
         {
             throw MunicipalityExceptions.NotFound();
         }
-
-        return issue;
     }
 
-    private static bool IsVisible(Issue issue, UserScope scope)
+    private static bool IsVisible(IssueListRow row, UserScope scope)
+    {
+        return IsVisible(row.MunicipalityId, row.CurrentTeamId, scope);
+    }
+
+    /// <summary>
+    /// A file is visible exactly when the issue that owns it is, which is why the projection carries
+    /// the parent's two scope columns instead of leaving the check to load the aggregate.
+    /// </summary>
+    private static bool IsVisible(IssueFileReferenceRow file, UserScope scope)
+    {
+        return IsVisible(file.IssueMunicipalityId, file.IssueCurrentTeamId, scope);
+    }
+
+    private static bool IsVisible(Guid municipalityId, Guid? currentTeamId, UserScope scope)
     {
         if (scope.IsGlobal)
         {
@@ -292,8 +326,8 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
         }
 
         return scope.IsTeamScoped
-            ? issue.CurrentTeamId.HasValue && scope.TeamIds.Contains(issue.CurrentTeamId.Value)
-            : scope.MunicipalityIds.Contains(issue.MunicipalityId);
+            ? currentTeamId.HasValue && scope.TeamIds.Contains(currentTeamId.Value)
+            : scope.MunicipalityIds.Contains(municipalityId);
     }
 
     private async Task EnsureTeamEmployeeAsync(Guid? teamId)
@@ -332,9 +366,9 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
         }
     }
 
-    private async Task<FileContentDto> ReadAsync(string storageKey, string fileName, string contentType)
+    private async Task<FileContentDto> ReadAsync(IssueFileReferenceRow file)
     {
-        var stored = await _fileStorage.OpenAsync(MunicipalityFileContainers.Default, storageKey)
+        var stored = await _fileStorage.OpenAsync(MunicipalityFileContainers.Default, file.StorageKey)
                      ?? throw MunicipalityExceptions.NotFound();
 
         using var buffer = new MemoryStream();
@@ -346,8 +380,8 @@ public class IssuesAppService : MunicipalityAdminAppService, IIssuesAppService
 
         return new FileContentDto
         {
-            FileName = fileName,
-            ContentType = contentType,
+            FileName = file.FileName,
+            ContentType = file.ContentType,
             Content = buffer.ToArray()
         };
     }

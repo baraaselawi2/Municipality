@@ -28,6 +28,7 @@ public class CitizenIssueUploadsController : MunicipalityController
             Latitude = form.Latitude,
             Longitude = form.Longitude,
             Address = form.Address,
+            Description = form.Description,
             Images = form.Images.Select(x => new FormFileRemoteStreamContent(x)).Cast<IRemoteStreamContent>().ToList()
         });
     }

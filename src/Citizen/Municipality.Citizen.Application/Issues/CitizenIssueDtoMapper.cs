@@ -1,45 +1,54 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
-using Municipality.Categories;
 using Municipality.Issues;
-using Volo.Abp.DependencyInjection;
 
 namespace Municipality.Citizen.Issues;
 
 /// <summary>
-/// The citizen's read model: the outcome and the timeline, never the internal workflow labels.
-/// Classification names are fetched for the ids in the page, not for the whole table.
+/// The citizen's read model: the outcome and the timeline, never the internal workflow labels. The
+/// names and the approved resolution text already sit on the row, so this shaping runs no query, and
+/// a list, a detail and the reply to a new report all come from the same methods.
 /// </summary>
-public class CitizenIssueDtoMapper : ITransientDependency
+public static class CitizenIssueDtoMapper
 {
-    private readonly ICategoryRepository _categoryRepository;
-    private readonly ISubCategoryRepository _subCategoryRepository;
-
-    public CitizenIssueDtoMapper(
-        ICategoryRepository categoryRepository,
-        ISubCategoryRepository subCategoryRepository)
+    public static List<CitizenIssueDto> MapList(IReadOnlyList<IssueListRow> rows)
     {
-        _categoryRepository = categoryRepository;
-        _subCategoryRepository = subCategoryRepository;
+        return rows.Select(Map).ToList();
     }
 
-    public async Task<List<CitizenIssueDto>> MapListAsync(IReadOnlyList<Issue> issues)
+    public static CitizenIssueDto Map(IssueListRow row)
     {
-        var names = await GetNamesAsync(issues);
-
-        return issues.Select(issue => Map(issue, names)).ToList();
+        return new CitizenIssueDto
+        {
+            Id = row.Id,
+            TrackingNumber = row.TrackingNumber,
+            CategoryId = row.CategoryId,
+            CategoryName = row.CategoryName,
+            SubCategoryId = row.SubCategoryId,
+            SubCategoryName = row.SubCategoryName,
+            Latitude = row.Latitude,
+            Longitude = row.Longitude,
+            Address = row.Address,
+            Description = row.Description,
+            Status = row.Status,
+            CreationTime = row.CreationTime,
+            CompletedAt = row.CompletedAt,
+            Images = row.Images
+                .Select(image => new CitizenIssueImageDto
+                {
+                    Id = image.Id,
+                    FileName = image.FileName,
+                    ContentType = image.ContentType,
+                    FileSize = image.FileSize
+                })
+                .ToList(),
+            ResolutionSummary = row.ApprovedResolutionDescription
+        };
     }
 
-    public async Task<CitizenIssueDto> MapAsync(Issue issue)
+    public static CitizenIssueDetailsDto MapDetails(IssueDetailRow detail)
     {
-        return Map(issue, await GetNamesAsync(new List<Issue> { issue }));
-    }
-
-    public async Task<CitizenIssueDetailsDto> MapDetailsAsync(Issue issue)
-    {
-        var dto = Map(issue, await GetNamesAsync(new List<Issue> { issue }));
+        var dto = Map(detail.Issue);
 
         return new CitizenIssueDetailsDto
         {
@@ -52,13 +61,13 @@ public class CitizenIssueDtoMapper : ITransientDependency
             Latitude = dto.Latitude,
             Longitude = dto.Longitude,
             Address = dto.Address,
+            Description = dto.Description,
             Status = dto.Status,
             CreationTime = dto.CreationTime,
             CompletedAt = dto.CompletedAt,
             Images = dto.Images,
             ResolutionSummary = dto.ResolutionSummary,
-            Timeline = issue.StatusHistory
-                .OrderBy(x => x.ChangedAt)
+            Timeline = detail.StatusHistory
                 .Select(x => new CitizenIssueStatusEventDto
                 {
                     Status = x.ToStatus,
@@ -66,65 +75,5 @@ public class CitizenIssueDtoMapper : ITransientDependency
                 })
                 .ToList()
         };
-    }
-
-    private async Task<NameLookup> GetNamesAsync(IReadOnlyList<Issue> issues)
-    {
-        if (issues.Count == 0)
-        {
-            return NameLookup.Empty;
-        }
-
-        var categoryIds = issues.Select(x => x.CategoryId).Distinct().ToList();
-        var subCategoryIds = issues.Select(x => x.SubCategoryId).Distinct().ToList();
-
-        return new NameLookup(
-            (await _categoryRepository.GetListAsync(x => categoryIds.Contains(x.Id)))
-                .ToDictionary(x => x.Id, x => x.Name),
-            (await _subCategoryRepository.GetListAsync(x => subCategoryIds.Contains(x.Id)))
-                .ToDictionary(x => x.Id, x => x.Name));
-    }
-
-    private static CitizenIssueDto Map(Issue issue, NameLookup names)
-    {
-        /* The approved attempt is the answer the citizen receives; a rejected one is not an outcome. */
-        var approved = issue.ResolutionAttempts
-            .Where(x => x.Status == ResolutionAttemptStatus.Approved)
-            .OrderByDescending(x => x.VerifiedAt)
-            .FirstOrDefault();
-
-        return new CitizenIssueDto
-        {
-            Id = issue.Id,
-            TrackingNumber = issue.TrackingNumber,
-            CategoryId = issue.CategoryId,
-            CategoryName = names.CategoryNames.GetValueOrDefault(issue.CategoryId),
-            SubCategoryId = issue.SubCategoryId,
-            SubCategoryName = names.SubCategoryNames.GetValueOrDefault(issue.SubCategoryId),
-            Latitude = issue.Location.Latitude,
-            Longitude = issue.Location.Longitude,
-            Address = issue.Location.Address,
-            Status = issue.Status,
-            CreationTime = issue.CreationTime,
-            CompletedAt = issue.CompletedAt,
-            Images = issue.Images
-                .Select(image => new CitizenIssueImageDto
-                {
-                    Id = image.Id,
-                    FileName = image.FileName,
-                    ContentType = image.ContentType,
-                    FileSize = image.FileSize
-                })
-                .ToList(),
-            ResolutionSummary = approved?.Description
-        };
-    }
-
-    private sealed record NameLookup(
-        IReadOnlyDictionary<Guid, string> CategoryNames,
-        IReadOnlyDictionary<Guid, string> SubCategoryNames)
-    {
-        public static readonly NameLookup Empty =
-            new(new Dictionary<Guid, string>(), new Dictionary<Guid, string>());
     }
 }

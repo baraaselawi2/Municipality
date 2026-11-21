@@ -34,7 +34,24 @@ public class EfCoreSubCategoryRepository
         CancellationToken cancellationToken = default)
     {
         return await (await GetDbSetAsync())
+            .AsNoTracking()
             .Where(x => x.CategoryId == categoryId)
+            .WhereIf(activeOnly.HasValue, x => x.IsActive == activeOnly!.Value)
+            .OrderBy(x => x.Name)
+            .ThenBy(x => x.Id)
+            .ToListAsync(GetCancellationToken(cancellationToken));
+    }
+
+    public async Task<List<SubCategory>> GetByCategoryIdsAsync(
+        IReadOnlyList<Guid> categoryIds,
+        bool? activeOnly = null,
+        CancellationToken cancellationToken = default)
+    {
+        /* The same order GetByCategoryIdAsync gives a single parent, so a caller that groups these
+         * rows under their category gets the ordering each group had when it was queried alone. */
+        return await (await GetDbSetAsync())
+            .AsNoTracking()
+            .Where(x => categoryIds.Contains(x.CategoryId))
             .WhereIf(activeOnly.HasValue, x => x.IsActive == activeOnly!.Value)
             .OrderBy(x => x.Name)
             .ThenBy(x => x.Id)
@@ -47,6 +64,7 @@ public class EfCoreSubCategoryRepository
         CancellationToken cancellationToken = default)
     {
         return await (await GetDbSetAsync())
+            .AsNoTracking()
             .WhereIf(activeOnly.HasValue, x => x.IsActive == activeOnly!.Value)
             .WhereIf(!string.IsNullOrWhiteSpace(name), x => x.Name.Contains(name!))
             .OrderBy(x => x.Name)

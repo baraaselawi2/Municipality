@@ -18,6 +18,15 @@ public interface ISubCategoryRepository : IRepository<SubCategory, Guid>
         bool? activeOnly = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The children of a set of categories, in one round trip. The category endpoints both group a
+    /// list under its parents, which used to load the whole table and filter it in memory.
+    /// </summary>
+    Task<List<SubCategory>> GetByCategoryIdsAsync(
+        IReadOnlyList<Guid> categoryIds,
+        bool? activeOnly = null,
+        CancellationToken cancellationToken = default);
+
     Task<List<SubCategory>> GetListAsync(
         bool? activeOnly = null,
         string? name = null,

@@ -66,8 +66,11 @@ public class EfCoreSupportRequestRepository
 
     private async Task<IQueryable<SupportRequest>> FilterAsync(SupportRequestListFilter filter)
     {
-        /* A request is visible from either end of the ladder, never from the middle. */
+        /* A request is visible from either end of the ladder, never from the middle. The list, the
+         * report tally and the count all read and never save, so they project untracked; the manager
+         * reaches a request through FindAsync before it transitions one. */
         return (await GetDbSetAsync())
+            .AsNoTracking()
             .WhereIf(filter.ScopedOrganizationIds != null,
                 x => filter.ScopedOrganizationIds!.Contains(x.FromOrganizationId)
                      || filter.ScopedOrganizationIds!.Contains(x.ToOrganizationId))

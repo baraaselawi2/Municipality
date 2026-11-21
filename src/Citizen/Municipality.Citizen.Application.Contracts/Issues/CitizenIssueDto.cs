@@ -24,6 +24,11 @@ public class CitizenIssueDto
 
     public string? Address { get; set; }
 
+    /// <summary>
+    /// What the citizen wrote when filing the report, when they wrote anything.
+    /// </summary>
+    public string? Description { get; set; }
+
     public IssueStatus Status { get; set; }
 
     public DateTime CreationTime { get; set; }

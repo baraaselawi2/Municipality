@@ -19,6 +19,7 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
 {
     private readonly OrganizationManager _organizationManager;
     private readonly IOrganizationRepository _organizationRepository;
+    private readonly IOrganizationQueryStore _organizationQueryStore;
     private readonly IUserOrganizationAssignmentRepository _userOrganizationAssignmentRepository;
     private readonly ICurrentUserScope _currentUserScope;
     private readonly IMunicipalityBoundaryService _boundaryService;
@@ -27,6 +28,7 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
     public OrganizationsAppService(
         OrganizationManager organizationManager,
         IOrganizationRepository organizationRepository,
+        IOrganizationQueryStore organizationQueryStore,
         IUserOrganizationAssignmentRepository userOrganizationAssignmentRepository,
         ICurrentUserScope currentUserScope,
         IMunicipalityBoundaryService boundaryService,
@@ -34,6 +36,7 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
     {
         _organizationManager = organizationManager;
         _organizationRepository = organizationRepository;
+        _organizationQueryStore = organizationQueryStore;
         _userOrganizationAssignmentRepository = userOrganizationAssignmentRepository;
         _currentUserScope = currentUserScope;
         _boundaryService = boundaryService;
@@ -45,7 +48,7 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
     {
         await _currentUserScope.EnsureOrganizationInScopeAsync(id);
 
-        return Map(await GetOrganizationAsync(id));
+        return Map(await GetRowAsync(id));
     }
 
     [Authorize(MunicipalityAdminPermissions.Organizations.View)]
@@ -60,9 +63,9 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
             input.Name,
             input.IsActive);
 
-        var totalCount = await _organizationRepository.GetCountAsync(filter);
+        var totalCount = await _organizationQueryStore.GetCountAsync(filter);
 
-        var organizations = await _organizationRepository.GetPagedListAsync(
+        var organizations = await _organizationQueryStore.GetListAsync(
             filter,
             input.MaxResultCount,
             input.SkipCount);
@@ -84,7 +87,7 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
             input.Type,
             input.ParentOrganizationId);
 
-        return Map(organization);
+        return Map(await GetRowAsync(organization.Id));
     }
 
     [Authorize(MunicipalityAdminPermissions.Organizations.Update)]
@@ -92,12 +95,12 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
     {
         await _currentUserScope.EnsureOrganizationInScopeAsync(id);
 
-        var organization = await GetOrganizationAsync(id);
+        var current = await GetRowAsync(id);
 
         /* Only a named new parent has to be visible: an omitted parent keeps the current placement,
          * which the caller already reached. */
         if (input.ParentOrganizationId.HasValue &&
-            input.ParentOrganizationId != organization.ParentOrganizationId)
+            input.ParentOrganizationId != current.ParentOrganizationId)
         {
             await _currentUserScope.EnsureOrganizationInScopeAsync(input.ParentOrganizationId.Value);
         }
@@ -108,7 +111,7 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
             input.Type,
             input.ParentOrganizationId);
 
-        return Map(updated);
+        return Map(await GetRowAsync(updated.Id));
     }
 
     [Authorize(MunicipalityAdminPermissions.Organizations.Update)]
@@ -118,7 +121,7 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
 
         var organization = await _organizationManager.SetIsActiveAsync(id, input.IsActive);
 
-        return Map(organization);
+        return Map(await GetRowAsync(organization.Id));
     }
 
     [Authorize(MunicipalityAdminPermissions.Organizations.Update)]
@@ -217,16 +220,25 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
                ?? throw MunicipalityExceptions.NotFound();
     }
 
-    private static OrganizationDto Map(Organization organization)
+    /* A write answers with the row every other caller reads: the aggregate is what the domain rules
+     * changed, but the response is shaped by the one read model, so a mutation cannot be reported
+     * differently from the page it just changed. */
+    private async Task<OrganizationListRow> GetRowAsync(Guid id)
+    {
+        return await _organizationQueryStore.GetListRowAsync(id)
+               ?? throw MunicipalityExceptions.NotFound();
+    }
+
+    private static OrganizationDto Map(OrganizationListRow row)
     {
         return new OrganizationDto
         {
-            Id = organization.Id,
-            Name = organization.Name,
-            Type = organization.Type,
-            ParentOrganizationId = organization.ParentOrganizationId,
-            IsActive = organization.IsActive,
-            HasBoundary = organization.BoundaryWkt != null
+            Id = row.Id,
+            Name = row.Name,
+            Type = row.Type,
+            ParentOrganizationId = row.ParentOrganizationId,
+            IsActive = row.IsActive,
+            HasBoundary = row.HasBoundary
         };
     }
 
@@ -262,6 +274,6 @@ public class OrganizationsAppService : MunicipalityAdminAppService, IOrganizatio
 
         await _organizationRepository.UpdateAsync(organization, autoSave: true);
 
-        return Map(organization);
+        return Map(await GetRowAsync(organization.Id));
     }
 }

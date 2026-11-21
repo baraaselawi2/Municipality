@@ -15,34 +15,34 @@ namespace Municipality.Admin.Reports;
 
 /// <summary>
 /// Dashboards aggregate over the whole scope at once. The grouping runs in memory so the counts can
-/// carry the names the reader charts against; the scope filter itself is applied in SQL, so only
-/// rows the caller may see are loaded.
+/// carry the names the reader charts against; the scope filter and the column list are applied in SQL,
+/// so a report reads the tallies rather than every issue's history.
 /// </summary>
 public class ReportsAppService : MunicipalityAdminAppService, IReportsAppService
 {
     private const string UnsetPriorityKey = "Unset";
     private const string UnassignedTeamKey = "Unassigned";
 
-    private readonly IIssueRepository _issueRepository;
+    private readonly IIssueQueryStore _issueQueryStore;
     private readonly ISupportRequestRepository _supportRequestRepository;
     private readonly ICategoryRepository _categoryRepository;
     private readonly ITeamRepository _teamRepository;
-    private readonly IOrganizationRepository _organizationRepository;
+    private readonly IOrganizationQueryStore _organizationQueryStore;
     private readonly ICurrentUserScope _currentUserScope;
 
     public ReportsAppService(
-        IIssueRepository issueRepository,
+        IIssueQueryStore issueQueryStore,
         ISupportRequestRepository supportRequestRepository,
         ICategoryRepository categoryRepository,
         ITeamRepository teamRepository,
-        IOrganizationRepository organizationRepository,
+        IOrganizationQueryStore organizationQueryStore,
         ICurrentUserScope currentUserScope)
     {
-        _issueRepository = issueRepository;
+        _issueQueryStore = issueQueryStore;
         _supportRequestRepository = supportRequestRepository;
         _categoryRepository = categoryRepository;
         _teamRepository = teamRepository;
-        _organizationRepository = organizationRepository;
+        _organizationQueryStore = organizationQueryStore;
         _currentUserScope = currentUserScope;
     }
 
@@ -59,8 +59,8 @@ public class ReportsAppService : MunicipalityAdminAppService, IReportsAppService
             CreatedFrom: input.CreatedFrom,
             CreatedTo: input.CreatedTo);
 
-        var issues = await _issueRepository.GetListWithAttemptsAsync(filter);
-        var attempts = issues.SelectMany(x => x.ResolutionAttempts).ToList();
+        var issues = await _issueQueryStore.GetIssueReportRowsAsync(filter);
+        var attempts = await _issueQueryStore.GetResolutionAttemptReportRowsAsync(filter);
 
         /* Chart labels are fetched for the ids the scoped rows reference, the same way the list
          * endpoints resolve names; a report over an empty scope loads no name tables either. */
@@ -78,7 +78,7 @@ public class ReportsAppService : MunicipalityAdminAppService, IReportsAppService
         var teamNames = (await _teamRepository.GetListAsync(x => teamIds.Contains(x.Id)))
             .ToDictionary(x => x.Id, x => x.Name);
 
-        var municipalityNames = (await _organizationRepository.GetListAsync(x => municipalityIds.Contains(x.Id)))
+        var municipalityNames = (await _organizationQueryStore.GetListRowsAsync(municipalityIds))
             .ToDictionary(x => x.Id, x => x.Name);
 
         var completed = issues.Where(x => x.CompletedAt != null).ToList();
@@ -132,7 +132,7 @@ public class ReportsAppService : MunicipalityAdminAppService, IReportsAppService
             .Distinct()
             .ToList();
 
-        var organizationNames = (await _organizationRepository.GetListAsync(x => organizationIds.Contains(x.Id)))
+        var organizationNames = (await _organizationQueryStore.GetListRowsAsync(organizationIds))
             .ToDictionary(x => x.Id, x => x.Name);
 
         return new SupportRequestSummaryDto
