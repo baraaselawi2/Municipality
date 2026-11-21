@@ -12,6 +12,12 @@ using Volo.Abp.Identity.EntityFrameworkCore;
 using Volo.Abp.PermissionManagement.EntityFrameworkCore;
 using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
+using Municipality.Categories;
+using Municipality.Issues;
+using Municipality.Notifications;
+using Municipality.Organizations;
+using Municipality.SupportRequests;
+using Municipality.Teams;
 
 namespace Municipality.EntityFrameworkCore;
 
@@ -49,6 +55,23 @@ public class MunicipalityDbContext :
 
     #endregion
 
+    public DbSet<Organization> Organizations { get; set; }
+    public DbSet<UserOrganizationAssignment> UserOrganizationAssignments { get; set; }
+    public DbSet<Team> Teams { get; set; }
+    public DbSet<EmployeeTeamAssignment> EmployeeTeamAssignments { get; set; }
+    public DbSet<SupervisorTeamAssignment> SupervisorTeamAssignments { get; set; }
+    public DbSet<Category> Categories { get; set; }
+    public DbSet<SubCategory> SubCategories { get; set; }
+    public DbSet<Issue> Issues { get; set; }
+    public DbSet<IssueImage> IssueImages { get; set; }
+    public DbSet<ResolutionAttempt> ResolutionAttempts { get; set; }
+    public DbSet<ResolutionAttachment> ResolutionAttachments { get; set; }
+    public DbSet<IssueTeamAssignment> IssueTeamAssignments { get; set; }
+    public DbSet<IssueStatusHistory> IssueStatusHistories { get; set; }
+    public DbSet<IssuePriorityHistory> IssuePriorityHistories { get; set; }
+    public DbSet<SupportRequest> SupportRequests { get; set; }
+    public DbSet<InAppNotification> Notifications { get; set; }
+
     public MunicipalityDbContext(DbContextOptions<MunicipalityDbContext> options)
         : base(options)
     {
@@ -70,13 +93,6 @@ public class MunicipalityDbContext :
         builder.ConfigureOpenIddict();
         builder.ConfigureBlobStoring();
 
-        /* Configure your own tables/entities inside here */
-
-        //builder.Entity<YourEntity>(b =>
-        //{
-        //    b.ToTable(MunicipalityConsts.DbTablePrefix + "YourEntities", MunicipalityConsts.DbSchema);
-        //    b.ConfigureByConvention(); //auto configure for the base class props
-        //    //...
-        //});
+        builder.ConfigureMunicipality();
     }
 }

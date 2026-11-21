@@ -13,6 +13,7 @@
     "Permission:Issues.SetPriority": "Set issue priority",
     "Permission:Issues.AssignTeam": "Assign issue to team",
     "Permission:Issues.SubmitResolution": "Submit resolution",
+    "Permission:Issues.MarkWorkReady": "Report work ready for review",
     "Permission:Issues.Verify": "Verify resolution",
     "Permission:Issues.RejectResolution": "Reject resolution",
     "Permission:Issues.RequestSupport": "Request support",

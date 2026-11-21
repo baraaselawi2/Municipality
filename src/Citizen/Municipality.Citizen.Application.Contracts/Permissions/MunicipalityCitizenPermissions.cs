@@ -11,6 +11,12 @@ public static class MunicipalityCitizenPermissions
         public const string View = Default + ".View";
     }
 
+    public static class Categories
+    {
+        public const string Default = GroupName + ".Categories";
+        public const string View = Default + ".View";
+    }
+
     public static class Notifications
     {
         public const string Default = GroupName + ".Notifications";

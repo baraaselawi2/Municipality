@@ -18,6 +18,7 @@ public class MunicipalityCitizenPermissionDataSeedContributor : IDataSeedContrib
     [
         MunicipalityCitizenPermissions.Issues.Create,
         MunicipalityCitizenPermissions.Issues.View,
+        MunicipalityCitizenPermissions.Categories.View,
         MunicipalityCitizenPermissions.Notifications.View,
         MunicipalityCitizenPermissions.Notifications.MarkAsRead
     ];

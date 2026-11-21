@@ -36,6 +36,7 @@ public abstract class RoleAndPermissionSeedTests<TStartupModule> : MunicipalityA
     [
         MunicipalityCitizenPermissions.Issues.Create,
         MunicipalityCitizenPermissions.Issues.View,
+        MunicipalityCitizenPermissions.Categories.View,
         MunicipalityCitizenPermissions.Notifications.View,
         MunicipalityCitizenPermissions.Notifications.MarkAsRead
     ];
@@ -61,7 +62,8 @@ public abstract class RoleAndPermissionSeedTests<TStartupModule> : MunicipalityA
             MunicipalityAdminPermissions.SupportRequests.Accept,
             MunicipalityAdminPermissions.SupportRequests.Reject,
             MunicipalityAdminPermissions.SupportRequests.Fulfill,
-            MunicipalityAdminPermissions.Reports.View
+            MunicipalityAdminPermissions.Reports.View,
+            MunicipalityAdminPermissions.Notifications.View
         ],
         [MunicipalityRoleNames.Governorate] =
         [
@@ -109,6 +111,7 @@ public abstract class RoleAndPermissionSeedTests<TStartupModule> : MunicipalityA
         [MunicipalityRoleNames.Employee] =
         [
             MunicipalityAdminPermissions.Issues.View,
+            MunicipalityAdminPermissions.Issues.MarkWorkReady,
             MunicipalityAdminPermissions.Teams.View,
             MunicipalityAdminPermissions.Notifications.View
         ]
