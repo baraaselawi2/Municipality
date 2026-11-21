@@ -8,6 +8,7 @@ using Volo.Abp.Modularity;
 using Volo.Abp.MultiTenancy;
 using Volo.Abp.PermissionManagement.Identity;
 using Volo.Abp.SettingManagement;
+using Volo.Abp.BlobStoring;
 using Volo.Abp.BlobStoring.Database;
 using Volo.Abp.Caching;
 using Volo.Abp.OpenIddict;
@@ -17,6 +18,7 @@ using Volo.Abp.BackgroundJobs;
 using Volo.Abp.Emailing;
 using Volo.Abp.FeatureManagement;
 using Volo.Abp.Identity;
+using Municipality.Files;
 
 namespace Municipality;
 
@@ -40,6 +42,17 @@ public class MunicipalityDomainModule : AbpModule
         Configure<AbpMultiTenancyOptions>(options =>
         {
             options.IsEnabled = MultiTenancyConsts.IsEnabled;
+        });
+
+        /* The provider chosen for this deployment is ABP's database blob container (already
+         * mapped by BlobStoring.Database.EntityFrameworkCore). Swapping the cloud provider later
+         * touches this configuration only; nothing else references BlobStoring. */
+        Configure<AbpBlobStoringOptions>(options =>
+        {
+            options.Containers.Configure(MunicipalityFileContainers.Default, container =>
+            {
+                container.UseDatabase();
+            });
         });
 
 

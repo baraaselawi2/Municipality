@@ -11,6 +11,7 @@ public static class MunicipalityAdminPermissions
         public const string SetPriority = Default + ".SetPriority";
         public const string AssignTeam = Default + ".AssignTeam";
         public const string SubmitResolution = Default + ".SubmitResolution";
+        public const string MarkWorkReady = Default + ".MarkWorkReady";
         public const string Verify = Default + ".Verify";
         public const string RejectResolution = Default + ".RejectResolution";
         public const string RequestSupport = Default + ".RequestSupport";

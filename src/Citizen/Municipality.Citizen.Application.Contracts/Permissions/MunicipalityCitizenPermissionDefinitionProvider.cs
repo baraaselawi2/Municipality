@@ -14,6 +14,9 @@ public class MunicipalityCitizenPermissionDefinitionProvider : PermissionDefinit
         issues.AddChild(MunicipalityCitizenPermissions.Issues.Create, L("Permission:Issues.Create"));
         issues.AddChild(MunicipalityCitizenPermissions.Issues.View, L("Permission:Issues.View"));
 
+        var categories = group.AddPermission(MunicipalityCitizenPermissions.Categories.Default, L("Permission:Categories"));
+        categories.AddChild(MunicipalityCitizenPermissions.Categories.View, L("Permission:Categories.View"));
+
         var notifications = group.AddPermission(MunicipalityCitizenPermissions.Notifications.Default, L("Permission:Notifications"));
         notifications.AddChild(MunicipalityCitizenPermissions.Notifications.View, L("Permission:Notifications.View"));
         notifications.AddChild(MunicipalityCitizenPermissions.Notifications.MarkAsRead, L("Permission:Notifications.MarkAsRead"));

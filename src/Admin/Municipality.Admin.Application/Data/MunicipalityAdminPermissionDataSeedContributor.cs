@@ -21,6 +21,7 @@ public class MunicipalityAdminPermissionDataSeedContributor : IDataSeedContribut
         MunicipalityAdminPermissions.Issues.SetPriority,
         MunicipalityAdminPermissions.Issues.AssignTeam,
         MunicipalityAdminPermissions.Issues.SubmitResolution,
+        MunicipalityAdminPermissions.Issues.MarkWorkReady,
         MunicipalityAdminPermissions.Issues.Verify,
         MunicipalityAdminPermissions.Issues.RejectResolution,
         MunicipalityAdminPermissions.Issues.RequestSupport,
@@ -54,7 +55,10 @@ public class MunicipalityAdminPermissionDataSeedContributor : IDataSeedContribut
             MunicipalityAdminPermissions.SupportRequests.Accept,
             MunicipalityAdminPermissions.SupportRequests.Reject,
             MunicipalityAdminPermissions.SupportRequests.Fulfill,
-            MunicipalityAdminPermissions.Reports.View
+            MunicipalityAdminPermissions.Reports.View,
+            /* The ministry answers support requests raised against it, so it needs the inbox that
+             * tells them a request arrived. */
+            MunicipalityAdminPermissions.Notifications.View
         ],
         [MunicipalityRoleNames.Governorate] =
         [
@@ -102,6 +106,9 @@ public class MunicipalityAdminPermissionDataSeedContributor : IDataSeedContribut
         [MunicipalityRoleNames.Employee] =
         [
             MunicipalityAdminPermissions.Issues.View,
+            /* Reporting that the field work is done is the employee's only write on an issue; the
+             * official resolution still belongs to the supervisor. */
+            MunicipalityAdminPermissions.Issues.MarkWorkReady,
             MunicipalityAdminPermissions.Teams.View,
             MunicipalityAdminPermissions.Notifications.View
         ]

@@ -15,6 +15,7 @@ public class MunicipalityAdminPermissionDefinitionProvider : PermissionDefinitio
         issues.AddChild(MunicipalityAdminPermissions.Issues.SetPriority, L("Permission:Issues.SetPriority"));
         issues.AddChild(MunicipalityAdminPermissions.Issues.AssignTeam, L("Permission:Issues.AssignTeam"));
         issues.AddChild(MunicipalityAdminPermissions.Issues.SubmitResolution, L("Permission:Issues.SubmitResolution"));
+        issues.AddChild(MunicipalityAdminPermissions.Issues.MarkWorkReady, L("Permission:Issues.MarkWorkReady"));
         issues.AddChild(MunicipalityAdminPermissions.Issues.Verify, L("Permission:Issues.Verify"));
         issues.AddChild(MunicipalityAdminPermissions.Issues.RejectResolution, L("Permission:Issues.RejectResolution"));
         issues.AddChild(MunicipalityAdminPermissions.Issues.RequestSupport, L("Permission:Issues.RequestSupport"));

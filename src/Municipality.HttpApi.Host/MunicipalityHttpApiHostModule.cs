@@ -4,7 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
+using System.Net;
+using Volo.Abp.AspNetCore.ExceptionHandling;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
@@ -35,6 +38,7 @@ using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.LeptonXLite;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.LeptonXLite.Bundling;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Volo.Abp.AspNetCore.Serilog;
 using Volo.Abp.Identity;
 using Volo.Abp.OpenIddict;
@@ -133,6 +137,7 @@ public class MunicipalityHttpApiHostModule : AbpModule
         ConfigureUrls(configuration);
         ConfigureBundles(hostingEnvironment);
         ConfigureConventionalControllers();
+        ConfigureExceptionStatusCodes();
         ConfigureHealthChecks(context);
         ConfigureSwagger(context, configuration);
         ConfigureVirtualFileSystem(context);
@@ -157,6 +162,27 @@ public class MunicipalityHttpApiHostModule : AbpModule
         {
             options.IsDynamicClaimsEnabled = true;
         });
+
+        /* The Account module registers the cookie scheme as the default challenge, so an anonymous
+         * call to /api/* used to answer 302 to an HTML login page. A hosted API answers 401 instead;
+         * the redirect stays for the browser-only pages that still need it. */
+        context.Services.PostConfigure<CookieAuthenticationOptions>(
+            IdentityConstants.ApplicationScheme,
+            options =>
+            {
+                var redirect = options.Events.OnRedirectToLogin;
+
+                options.Events.OnRedirectToLogin = cookieContext =>
+                {
+                    if (cookieContext.Request.Path.StartsWithSegments("/api"))
+                    {
+                        cookieContext.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+                        return System.Threading.Tasks.Task.CompletedTask;
+                    }
+
+                    return redirect(cookieContext);
+                };
+            });
     }
 
     private void ConfigureUrls(IConfiguration configuration)
@@ -224,6 +250,50 @@ public class MunicipalityHttpApiHostModule : AbpModule
             options.ConventionalControllers.Create(
                 typeof(MunicipalityAdminApplicationModule).Assembly,
                 opts => opts.RootPath = "admin");
+        });
+    }
+
+    private void ConfigureExceptionStatusCodes()
+    {
+        /* The scope layer answers an out-of-scope id and a missing id with the same error code, and
+         * the code must leave the API as 404. UserFriendlyException defaults to 403, which would
+         * confirm that the hidden record exists. */
+        Configure<AbpExceptionHttpStatusCodeOptions>(options =>
+        {
+            options.Map(MunicipalityDomainErrorCodes.RecordNotFound, HttpStatusCode.NotFound);
+            options.Map(MunicipalityDomainErrorCodes.SupervisorAlreadyAssignedToTeam, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.SupervisorNotAssignedToTeam, HttpStatusCode.Conflict);
+
+            /* A workflow step refused because the record is in another state: the client's request
+             * was fine, the world was not. Without a map these would answer 403, which reads as a
+             * permission problem. */
+            options.Map(MunicipalityDomainErrorCodes.IssueCompleted, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.IssueNotPendingForAssignment, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.IssueNotInProgressForReassignment, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.IssueNotInProgressForResolution, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.IssueNotAwaitingVerification, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.IssueResolutionAttemptOpen, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.IssueTrackingNumberCollision, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.SupportRequestAlreadyOpen, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.SupportRequestNotPending, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.SupportRequestNotAccepted, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.CategoryNameAlreadyTaken, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.SubCategoryNameAlreadyTaken, HttpStatusCode.Conflict);
+
+            /* The request itself was unacceptable, whatever the state of the database. */
+            options.Map(MunicipalityDomainErrorCodes.IssueSubCategoryMismatch, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.IssueCategoryInactive, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.IssueImageLimitExceeded, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.IssueFileNotAccepted, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.IssueTeamMismatch, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.IssueInactiveTeam, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.IssuePriorityNotSet, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.SupportRequestCompletedIssue, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.SupportRequestParentMismatch, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.BoundaryInvalid, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.BoundaryNotOnMunicipality, HttpStatusCode.BadRequest);
+            options.Map(MunicipalityDomainErrorCodes.BoundaryOverlapsMunicipality, HttpStatusCode.Conflict);
+            options.Map(MunicipalityDomainErrorCodes.LocationOutsideAnyMunicipality, HttpStatusCode.BadRequest);
         });
     }
 

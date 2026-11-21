@@ -13,6 +13,18 @@ using Volo.Abp.PermissionManagement.EntityFrameworkCore;
 using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.BlobStoring.Database.EntityFrameworkCore;
 using Volo.Abp.Studio;
+using Municipality.EntityFrameworkCore.Categories;
+using Municipality.EntityFrameworkCore.Issues;
+using Municipality.EntityFrameworkCore.Notifications;
+using Municipality.EntityFrameworkCore.Organizations;
+using Municipality.EntityFrameworkCore.SupportRequests;
+using Municipality.EntityFrameworkCore.Teams;
+using Municipality.Categories;
+using Municipality.Issues;
+using Municipality.Notifications;
+using Municipality.Organizations;
+using Municipality.SupportRequests;
+using Municipality.Teams;
 
 namespace Municipality.EntityFrameworkCore;
 
@@ -43,6 +55,17 @@ public class MunicipalityEntityFrameworkCoreModule : AbpModule
                 /* Remove "includeAllEntities: true" to create
                  * default repositories only for aggregate roots */
             options.AddDefaultRepositories(includeAllEntities: true);
+
+            options.AddRepository<Organization, EfCoreOrganizationRepository>();
+            options.AddRepository<UserOrganizationAssignment, EfCoreUserOrganizationAssignmentRepository>();
+            options.AddRepository<Team, EfCoreTeamRepository>();
+            options.AddRepository<EmployeeTeamAssignment, EfCoreEmployeeTeamAssignmentRepository>();
+            options.AddRepository<SupervisorTeamAssignment, EfCoreSupervisorTeamAssignmentRepository>();
+            options.AddRepository<Category, EfCoreCategoryRepository>();
+            options.AddRepository<SubCategory, EfCoreSubCategoryRepository>();
+            options.AddRepository<Issue, EfCoreIssueRepository>();
+            options.AddRepository<SupportRequest, EfCoreSupportRequestRepository>();
+            options.AddRepository<InAppNotification, EfCoreNotificationRepository>();
         });
 
         if (AbpStudioAnalyzeHelper.IsInAnalyzeMode)
